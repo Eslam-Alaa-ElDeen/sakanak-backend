@@ -22,13 +22,10 @@ import {
 } from "../../common/utils/index.js"
 import { RedisInstance } from "../../DB/redis.connection.js"
 import { tokenService } from "../../common/service/token.service.js"
-import { SALT } from "../../config/config.service.js"
+import { OTP_MAX_ATTEMPTS, OTP_MAX_TRAILS, OTP_TRAILS_TTL, OTP_TTL, SALT } from "../../config/config.service.js"
 import { Hash } from "../../common/security"
 
-const OTP_TTL = 300
-const OTP_TRAILS_TTL = 1800
-const OTP_MAX_TRAILS = 3
-const OTP_MAX_ATTEMPTS = 5
+
 
 class AuthService{
     private readonly userRepo=new UserRepo();

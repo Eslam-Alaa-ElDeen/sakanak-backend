@@ -47,4 +47,7 @@ export const AWS_SECRET_ACCESS_KEY: string = process.env.AWS_SECRET_ACCESS_KEY a
 export const R2_ENDPOINT: string = process.env.R2_ENDPOINT as string;
 
 
-
+export const OTP_TTL: number =Number( process.env.OTP_TTL as string);
+export const OTP_TRAILS_TTL: number =Number( process.env.OTP_TRAILS_TTL as string);
+export const OTP_MAX_TRAILS: number =Number( process.env.OTP_MAX_TRAILS as string);
+export const OTP_MAX_ATTEMPTS: number =Number( process.env.OTP_MAX_ATTEMPTS as string);
