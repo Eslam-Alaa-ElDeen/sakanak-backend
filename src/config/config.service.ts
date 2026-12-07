@@ -22,10 +22,10 @@ export const ENCRYPTION_KEY: Buffer = Buffer.from(
 export const IVLENGTH: number = parseInt(process.env.IVLENGTH ?? "16");
 
 export const ACCESS_TOKEN_SIGNATURE: string = process.env.ACCESS_TOKEN_SIGNATURE as string;
-export const ACCESS_TOKEN_EXPIRES_IN: string | number = process.env.ACCESS_TOKEN_EXPIRES_IN as string;
+export const ACCESS_TOKEN_EXPIRES_IN: number =Number( process.env.ACCESS_TOKEN_EXPIRES_IN as string);
 
 export const REFRESH_TOKEN_SIGNATURE: string = process.env.REFRESH_TOKEN_SIGNATURE as string;
-export const REFRESH_TOKEN_EXPIRES_IN: string | number = process.env.REFRESH_TOKEN_EXPIRES_IN as string|number;
+export const REFRESH_TOKEN_EXPIRES_IN: number = Number( process.env.REFRESH_TOKEN_EXPIRES_IN as string);
 
 export const WEB_CLIENT_ID: string = process.env.WEB_CLIENT_ID as string;
 export const REDIS_URI: string = process.env.REDIS_URI as string;
