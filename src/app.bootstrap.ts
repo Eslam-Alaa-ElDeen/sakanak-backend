@@ -8,6 +8,7 @@ import { AppException } from './common/exception';
 import { ALLOWED_ORIGINS, PORT, PROJECT_NAME } from './config/config.service.js';
 import { RedisInstance } from './DB/redis.connection.js';
 const app:express.Application=express()
+app.set("trust proxy", 1);
 
 const limiter=rateLimit({
     windowMs:60*10*1000,
@@ -36,14 +37,7 @@ const authLimiter=rateLimit({
 export const bootstrap=async()=>{
     app.use(
         express.json({limit:"1mb"}),
-        cors({
-            origin(origin,callback){
-                if(!origin || ALLOWED_ORIGINS.includes(origin))
-                    return callback(null,true)
-                callback(new AppException("origin not allowed",403))
-            },
-            credentials:true
-        }),
+        cors({origin:"*"}),
         limiter
     )
 
@@ -74,3 +68,4 @@ export const bootstrap=async()=>{
         console.log("app is listen on port ",PORT);
     })
 }
+
