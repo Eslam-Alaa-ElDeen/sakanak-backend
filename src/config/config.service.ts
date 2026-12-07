@@ -3,51 +3,49 @@ import { config } from "dotenv";
 
 export const NODE_ENV: string = process.env.NODE_ENV ?? "development";
 
+console.log({ en: NODE_ENV });
+
 config({ path: resolve(`./src/config/.env.${NODE_ENV}`) });
 
-const getEnv = (name: string, fallback?: string): string => {
-    const value = process.env[name] ?? fallback;
-    if (value === undefined || value === "") {
-        throw new Error(`missing env variable ${name}`);
-    }
-    return value;
-};
 
-const getNumberEnv = (name: string, fallback?: number): number => {
-    const value = Number(getEnv(name, fallback?.toString()));
-    if (!Number.isFinite(value) || value <= 0) {
-        throw new Error(`env variable ${name} must be a positive number`);
-    }
-    return value;
-};
+export const PORT: number = parseInt(process.env.PORT ?? "7000");
+export const DB_URI: string = process.env.DB_URI as string;
+export const DB_URI_PROD: string = process.env.DB_URI_PROD as string
+export const SALT: number = parseInt(process.env.SALT ??"10");
 
-export const PORT: number = getNumberEnv("PORT", 7000);
-export const PROJECT_NAME: string = getEnv("PROJECT_NAME", "SAKANAK");
-export const DB_URI: string = getEnv("DB_URI");
-export const DB_URI_PROD: string = getEnv("DB_URI_PROD");
-export const REDIS_URI: string = getEnv("REDIS_URI");
-export const SALT: number = getNumberEnv("SALT", 10);
+export const ENCRYPTION_KEY: Buffer = Buffer.from(
+    process.env.ENCRYPTION_KEY ?? "default_32_byte_encryption_key_here___",
+    "utf-8"
+);
 
-export const ENCRYPTION_KEY: Buffer = Buffer.from(getEnv("ENCRYPTION_KEY"), "utf-8");
-if (ENCRYPTION_KEY.length !== 32) {
-    throw new Error("ENCRYPTION_KEY must be exactly 32 bytes");
-}
+export const IVLENGTH: number = parseInt(process.env.IVLENGTH ?? "16");
 
-export const ISSUER: string = getEnv("ISSUER", "sakanak");
-export const ACCESS_TOKEN_SIGNATURE: string = getEnv("ACCESS_TOKEN_SIGNATURE");
-export const ACCESS_TOKEN_EXPIRES_IN: number = getNumberEnv("ACCESS_TOKEN_EXPIRES_IN", 3600);
-export const REFRESH_TOKEN_SIGNATURE: string = getEnv("REFRESH_TOKEN_SIGNATURE");
-export const REFRESH_TOKEN_EXPIRES_IN: number = getNumberEnv("REFRESH_TOKEN_EXPIRES_IN", 31536000);
+export const ACCESS_TOKEN_SIGNATURE: string = process.env.ACCESS_TOKEN_SIGNATURE as string;
+export const ACCESS_TOKEN_EXPIRES_IN: string | number = process.env.ACCESS_TOKEN_EXPIRES_IN as string;
 
-export const APP_EMAIL: string = getEnv("APP_EMAIL");
-export const APP_PASSWORD: string = getEnv("APP_PASSWORD");
+export const REFRESH_TOKEN_SIGNATURE: string = process.env.REFRESH_TOKEN_SIGNATURE as string;
+export const REFRESH_TOKEN_EXPIRES_IN: string | number = process.env.REFRESH_TOKEN_EXPIRES_IN as string|number;
 
-export const ALLOWED_ORIGINS: string[] = getEnv("ALLOWED_ORIGINS", "http://localhost:3000")
-    .split(",")
-    .map((origin) => origin.trim());
+export const WEB_CLIENT_ID: string = process.env.WEB_CLIENT_ID as string;
+export const REDIS_URI: string = process.env.REDIS_URI as string;
 
-export const AWS_REGION: string = getEnv("AWS_REGION", "auto");
-export const AWS_BUCKET_NAME: string = getEnv("AWS_BUCKET_NAME");
-export const AWS_ACCESS_KEY: string = getEnv("AWS_ACCESS_KEY");
-export const AWS_SECRET_ACCESS_KEY: string = getEnv("AWS_SECRET_ACCESS_KEY");
-export const R2_ENDPOINT: string = getEnv("R2_ENDPOINT");
+export const APP_PASSWORD: string = process.env.APP_PASSWORD as string;
+export const APP_EMAIL: string = process.env.APP_EMAIL as string;
+export const BREVO_API_KEY: string = process.env.BREVO_API_KEY as string;
+export const PROJECT_NAME: string = process.env.PROJECT_NAME as string;
+
+export const ALLOWED_ORIGINS: string[] = process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(",").map((origin) => origin.trim())
+    : ["*"];
+
+
+export const AWS_REGION: string = process.env.AWS_REGION as string;
+export const AWS_BUCKET_NAME: string = process.env.AWS_BUCKET_NAME as string;
+export const AWS_ACCESS_KEY: string = process.env.AWS_ACCESS_KEY as string;
+export const AWS_SECRET_ACCESS_KEY: string = process.env.AWS_SECRET_ACCESS_KEY as string;
+export const R2_ENDPOINT: string = process.env.R2_ENDPOINT as string;
+
+export const CLOUDINARY_API_KEY: string = process.env.CLOUDINARY_API_KEY as string;
+export const CLOUDINARY_API_SECRET: string = process.env.CLOUDINARY_API_SECRET as string;
+export const CLOUDINARY_CLOUD_NAME: string = process.env.CLOUDINARY_CLOUD_NAME as string;
+
