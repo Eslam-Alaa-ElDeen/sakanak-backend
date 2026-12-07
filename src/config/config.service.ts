@@ -24,6 +24,7 @@ const getNumberEnv = (name: string, fallback?: number): number => {
 export const PORT: number = getNumberEnv("PORT", 7000);
 export const PROJECT_NAME: string = getEnv("PROJECT_NAME", "SAKANAK");
 export const DB_URI: string = getEnv("DB_URI");
+export const DB_URI_PROD: string = getEnv("DB_URI_PROD");
 export const REDIS_URI: string = getEnv("REDIS_URI");
 export const SALT: number = getNumberEnv("SALT", 10);
 
