@@ -77,7 +77,7 @@ export class TokenService {
             options: {
                 ...options,
                 subject: userId,
-                expiresIn: ACCESS_TOKEN_EXPIRES_IN,
+                expiresIn: ACCESS_TOKEN_EXPIRES_IN as number,
                 issuer: ISSUER,
                 jwtid
             }
@@ -89,7 +89,7 @@ export class TokenService {
             options: {
                 ...options,
                 subject: userId,
-                expiresIn: REFRESH_TOKEN_EXPIRES_IN,
+                expiresIn: REFRESH_TOKEN_EXPIRES_IN as number,
                 issuer: ISSUER,
                 jwtid
             }
@@ -103,7 +103,8 @@ export class TokenService {
     };
 
     createRevokeToken = async (payload: JwtPayloadType): Promise<void> => {
-        const refreshExpires = payload.iat + REFRESH_TOKEN_EXPIRES_IN;
+        const REFRESH_EXPIRES_IN= REFRESH_TOKEN_EXPIRES_IN as number
+        const refreshExpires = payload.iat + REFRESH_EXPIRES_IN;
         const ttl = refreshExpires - Math.ceil(Date.now() / 1000);
         if (ttl <= 0) return;
 
