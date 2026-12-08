@@ -1,4 +1,5 @@
 import { HydratedDocument, Types } from "mongoose";
+import aiSyncService from "../../common/service/ai-sync.service.js";
 import { BedRepo } from "../../DB/repositories/bed.repo.js";
 import { BookingRepo } from "../../DB/repositories/booking.repo.js";
 import { PropertyRepo } from "../../DB/repositories/property.repo.js";
@@ -189,6 +190,8 @@ class OccupancyService {
             { _id: bed._id, status: BedStatusEnum.occupied, bookingId: booking._id },
             { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } }
         );
+        // the bed is searchable again
+        void aiSyncService.syncBed(bed._id);
 
         await notificationService.notify({
             userId: booking.studentId,

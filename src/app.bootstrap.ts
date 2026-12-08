@@ -3,7 +3,7 @@ import { connectionDB } from './DB/connection.db.js';
 import cors from "cors"
 import{rateLimit}from "express-rate-limit"
 import { globalError } from './middleware/error.middleware.js';
-import { authRouter, bookingRouter, favoriteRouter, notificationRouter, occupancyRouter, propertyRouter, userRouter } from './modules/index.js';
+import { assistantRouter, authRouter, bookingRouter, communityRouter, favoriteRouter, notificationRouter, occupancyRouter, propertyRouter, userRouter } from './modules/index.js';
 import { AppException } from './common/exception';
 import { ALLOWED_ORIGINS, PORT, PROJECT_NAME } from './config/config.service.js';
 import { RedisInstance } from './DB/redis.connection.js';
@@ -37,7 +37,9 @@ const authLimiter=rateLimit({
 export const bootstrap=async()=>{
     app.use(
         express.json({limit:"1mb"}),
-        cors({origin:"*"}),
+        cors({
+            origin:"*"
+        }),
         limiter
     )
 
@@ -57,6 +59,8 @@ export const bootstrap=async()=>{
     app.use("/booking",bookingRouter)
     app.use("/occupancy",occupancyRouter)
     app.use("/notification",notificationRouter)
+    app.use("/assistant",assistantRouter)
+    app.use("/community",communityRouter)
 
     app.use((req:Request,res:Response,next:NextFunction)=>{
         throw new AppException("the url is wrong",404)

@@ -51,3 +51,7 @@ export const OTP_TTL: number =Number( process.env.OTP_TTL as string);
 export const OTP_TRAILS_TTL: number =Number( process.env.OTP_TRAILS_TTL as string);
 export const OTP_MAX_TRAILS: number =Number( process.env.OTP_MAX_TRAILS as string);
 export const OTP_MAX_ATTEMPTS: number =Number( process.env.OTP_MAX_ATTEMPTS as string);
+
+
+export const SAKANAK_AI_URL: string = process.env.SAKANAK_AI_URL as string;
+export const SAKANAK_API_KEY: string = process.env.SAKANAK_API_KEY as string;

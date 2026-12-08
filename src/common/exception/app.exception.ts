@@ -49,3 +49,9 @@ export class TooManyRequestsException extends AppException{
         super(message,429,cause)
     }
 }
+
+export class ServiceUnavailableException extends AppException{
+    constructor(message:string="Service Unavailable",cause?:unknown){
+        super(message,503,cause)
+    }
+}

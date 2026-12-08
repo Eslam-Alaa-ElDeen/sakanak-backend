@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import aiSyncService from "../../common/service/ai-sync.service.js";
 import { HydratedDocument, QueryFilter, Types } from "mongoose";
 import { BookingRepo } from "../../DB/repositories/booking.repo.js";
 import { BedRepo } from "../../DB/repositories/bed.repo.js";
@@ -246,6 +247,7 @@ class BookingService {
                 { _id: before.bedId, bookingId: before._id, status: BedStatusEnum.pending },
                 { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } }
             );
+            void aiSyncService.syncBed(before.bedId);
         }
 
         await notificationService.notify({
@@ -332,6 +334,8 @@ class BookingService {
         if (!bed) {
             throw new ConflictException("this bed is no longer available");
         }
+        // a held bed must not appear in the assistant results
+        void aiSyncService.syncBed(bed._id);
 
         // 2) approve the request, and give the bed back if somebody changed it in the meantime
         const approved = await this.bookingRepo.findOneAndUpdate(
@@ -343,6 +347,7 @@ class BookingService {
                 { _id: bed._id, bookingId: booking._id },
                 { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } }
             );
+            void aiSyncService.syncBed(bed._id);
             throw new ConflictException("the request was changed, try again");
         }
 

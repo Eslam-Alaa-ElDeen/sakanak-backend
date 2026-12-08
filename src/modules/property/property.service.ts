@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import aiSyncService from "../../common/service/ai-sync.service.js";
 import { HydratedDocument, QueryFilter, Types } from "mongoose";
 import { PropertyRepo } from "../../DB/repositories/property.repo.js";
 import { BedRepo } from "../../DB/repositories/bed.repo.js";
@@ -18,7 +19,8 @@ import {
     PropertyTypeEnum,
     RoleEnum,
     UniversityEnum,
-    escapeRegex
+    escapeRegex,
+    AssistantDocumentTypeEnum,
 } from "../../common/utils/index.js";
 import {
     BadRequestException,
@@ -271,6 +273,8 @@ class PropertyService {
         if (!updated) {
             throw new ConflictException("the property cannot be edited now");
         }
+        // the AI index only holds active properties (a draft is never in it)
+        if (updated.status === PropertyStatusEnum.active) void aiSyncService.syncProperty(updated._id);
         return updated;
     }
 
@@ -312,6 +316,7 @@ class PropertyService {
         }
 
         await this.syncCounters(property._id);
+        if (updated.status === PropertyStatusEnum.active) void aiSyncService.syncProperty(property._id);
         return { room: updated.rooms.find((room) => room._id.equals(roomId)), beds };
     }
 
@@ -344,6 +349,7 @@ class PropertyService {
             update: { $pull: { rooms: { _id: new Types.ObjectId(roomId) } } },
         });
         await this.syncCounters(property._id);
+        if (property.status === PropertyStatusEnum.active) void aiSyncService.removeDocuments(AssistantDocumentTypeEnum.bed, beds.map((bed) => bed._id));
     }
 
     async addBed(
@@ -375,6 +381,7 @@ class PropertyService {
         });
 
         await this.syncCounters(property._id);
+        if (property.status === PropertyStatusEnum.active) void aiSyncService.syncBed(bed._id);
         return bed;
     }
 
@@ -388,6 +395,7 @@ class PropertyService {
         if (!bed) {
             throw new ConflictException("bed not found or it is reserved / occupied");
         }
+        if (property.status === PropertyStatusEnum.active) void aiSyncService.syncBed(bed._id);
         return bed;
     }
 
@@ -409,6 +417,7 @@ class PropertyService {
         }
 
         await this.syncCounters(property._id);
+        if (property.status === PropertyStatusEnum.active) void aiSyncService.removeDocuments(AssistantDocumentTypeEnum.bed, [bed._id]);
     }
 
     async uploadPhotos(propertyId: string, files: Express.Multer.File[] | undefined, user: UserDoc) {
@@ -511,6 +520,10 @@ class PropertyService {
             throw new ConflictException("the property has pending, approved or active bookings");
         }
 
+        // only an active property is in the AI index, its beds are read before they are deleted
+        const wasActive = property.status === PropertyStatusEnum.active;
+        const bedIds = wasActive ? (await this.bedRepo.find({ propertyId: property._id })).map((bed) => bed._id) : [];
+
         const history = await this.bookingRepo.countDocuments({ propertyId: property._id });
         if (history > 0) {
             // keep the booking history, just hide the listing
@@ -526,6 +539,11 @@ class PropertyService {
                 .catch(() => null);
         }
         await this.favoriteRepo.deleteMany({ filter: { propertyId: property._id } });
+
+        if (wasActive) {
+            void aiSyncService.removeDocuments(AssistantDocumentTypeEnum.apartment, [property._id]);
+            void aiSyncService.removeDocuments(AssistantDocumentTypeEnum.bed, bedIds);
+        }
     }
 
     // ---------- admin review ----------
@@ -556,6 +574,9 @@ class PropertyService {
         if (!property) {
             throw new NotFoundException("Property not found or not under review");
         }
+
+        // approved = it becomes searchable by the assistant
+        if (approve) void aiSyncService.syncProperty(property._id);
 
         await notificationService.notify({
             userId: property.owner,
