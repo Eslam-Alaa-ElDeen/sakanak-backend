@@ -159,7 +159,7 @@ router.patch(
 
 router.get(
     "/image/*path",
-    authentication(TOKEN_TYPE.access),
+    // authentication(TOKEN_TYPE.access),
     Validation(imageSchema),
     async(req:express.Request,res:express.Response,next:express.NextFunction)=>{
         const path=req.params.path as string|string[]

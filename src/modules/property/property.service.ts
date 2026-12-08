@@ -39,10 +39,41 @@ const OCCUPANCY_TARGET = 85;
 const NEW_LISTING_DAYS = 7;
 
 const UNIVERSITY_NAMES: Record<UniversityEnum, string> = {
-    [UniversityEnum.cairo]: "Cairo University",
-    [UniversityEnum.ainShams]: "Ain Shams University",
-    [UniversityEnum.auc]: "AUC",
-    [UniversityEnum.guc]: "GUC",
+    // Damanhour University
+    [UniversityEnum.du_coll]: "Damanhour University Colleges Complex",
+    [UniversityEnum.du_nati]: "Damanhour National University",
+    [UniversityEnum.du_nuba]: "Damanhour University - Nubaria Branch",
+
+    // Major Egyptian Universities
+    [UniversityEnum.cairo_univ]: "Cairo University",
+    [UniversityEnum.ain_shams]: "Ain Shams University",
+    [UniversityEnum.alex_univ]: "Alexandria University",
+    [UniversityEnum.mansoura_univ]: "Mansoura University",
+    [UniversityEnum.tanta_univ]: "Tanta University",
+    [UniversityEnum.zagazig_univ]: "Zagazig University",
+    [UniversityEnum.assiut_univ]: "Assiut University",
+    [UniversityEnum.menoufia_univ]: "Menoufia University",
+    [UniversityEnum.benha_univ]: "Benha University",
+    [UniversityEnum.helwan_univ]: "Helwan University",
+    [UniversityEnum.suez_canal]: "Suez Canal University",
+    [UniversityEnum.minia_univ]: "Minia University",
+    [UniversityEnum.fayoum_univ]: "Fayoum University",
+    [UniversityEnum.beni_suef]: "Beni-Suef University",
+    [UniversityEnum.sohag_univ]: "Sohag University",
+    [UniversityEnum.aswan_univ]: "Aswan University",
+    [UniversityEnum.port_said]: "Port Said University",
+    [UniversityEnum.suez_univ]: "Suez University",
+    [UniversityEnum.damietta_univ]: "Damietta University",
+    [UniversityEnum.kafr_el_sheikh]: "Kafr El-Sheikh University",
+    [UniversityEnum.sadat_city]: "University of Sadat City",
+    [UniversityEnum.matrouh_univ]: "Matrouh University",
+    [UniversityEnum.new_valley]: "New Valley University",
+    [UniversityEnum.luxor_univ]: "Luxor University",
+    [UniversityEnum.south_valley]: "South Valley University",
+    [UniversityEnum.arish_univ]: "Arish University",
+
+    // Fallback
+    [UniversityEnum.other]: "Other University",
 };
 
 type PropertyDoc = HydratedDocument<Iproperty>;
