@@ -1,9 +1,10 @@
 import { App, cert, initializeApp } from "firebase-admin";
 import { getMessaging } from "firebase-admin/messaging";
-import {readFileSync}from "node:fs"
-import { resolve } from "node:path";
 import { RedisInstance } from "../../DB/redis.connection.js";
 import mongoose from "mongoose";
+import { FIREBASE_SERVICE_ACCOUNT } from "../../config/config.service.js";
+
+const serviceAccount = JSON.parse(FIREBASE_SERVICE_ACCOUNT!);
 
 export type UserIdType=string|mongoose.Types.ObjectId
 export class NotificationService{
@@ -11,7 +12,7 @@ export class NotificationService{
     private redisInstance=RedisInstance
     constructor(){
         this.client=initializeApp({
-            credential:cert(JSON.parse(readFileSync(resolve("src/config/sakanakdmu-firebase-adminsdk-fbsvc-a600af5db1.json"))as unknown as string))
+            credential:cert(serviceAccount)
         })
     }
 

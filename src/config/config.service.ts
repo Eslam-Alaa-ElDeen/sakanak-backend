@@ -55,3 +55,4 @@ export const OTP_MAX_ATTEMPTS: number =Number( process.env.OTP_MAX_ATTEMPTS as s
 
 export const SAKANAK_AI_URL: string = process.env.SAKANAK_AI_URL as string;
 export const SAKANAK_API_KEY: string = process.env.SAKANAK_API_KEY as string;
+export const FIREBASE_SERVICE_ACCOUNT: string = process.env.FIREBASE_SERVICE_ACCOUNT as string;
