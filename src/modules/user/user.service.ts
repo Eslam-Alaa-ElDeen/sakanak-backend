@@ -17,6 +17,7 @@ import { cloudInstance, CloudService } from "../../common/service/s3.service.js"
 import { Decrypt } from "../../common/security/encryption.security.js";
 import { HashDeterministic } from "../../common/security/hash.security.js";
 import notificationService from "../notification/notification.service.js";
+import { fcmService } from "../../common/service/notification.service.js";
 const FIVE_MINUTES_IN_MS = 5 * 60 * 1000;
 const YEAR_IN_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -28,6 +29,7 @@ class UserService {
     private readonly cacheService = RedisInstance;
     private readonly tokenService: TokenService = tokenService;
     private readonly cloudService: CloudService = cloudInstance;
+    private readonly fcmService=fcmService;
 
     constructor() {}
 
@@ -160,6 +162,7 @@ class UserService {
         payload: JwtPayloadType,
         { actions = LogoutTypeEnum.ONE }: { actions: LogoutTypeEnum }
     ) {
+        await this.fcmService.removeFCMUser({userId:user._id})
         switch (actions) {
             case LogoutTypeEnum.ALL: {
                 // every token issued before this time is rejected by the authentication middleware
