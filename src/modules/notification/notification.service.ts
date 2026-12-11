@@ -29,13 +29,13 @@ class NotificationService {
                     ...(data ? { data } : {}),
                 }
             });
-            await this.fcmService.sendNotifications({
-                tokens:await this.fcmService.getFCMs({userId}),
-                notification:{
-                    title,
-                    body
-                }
-            })
+            const tokens = await this.fcmService.getFCMs({ userId });
+            if(tokens&&tokens.length>0){
+                await this.fcmService.sendNotifications({
+                    tokens,
+                    notification: { title, body },
+                });
+            }
         } catch (error) {
             console.error("failed to create notification", error);
         }
