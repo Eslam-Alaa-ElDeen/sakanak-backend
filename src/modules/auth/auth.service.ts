@@ -13,6 +13,7 @@ import { UserRepo } from "../../DB/repositories/user.repo.js"
 import {
     createOTP,
     emailTemplate,
+    GenderEnum,
     normalizePhone,
     otp_key,
     otp_key_attempts,
@@ -108,8 +109,8 @@ class AuthService{
         await this.cacheService.deleteKey([otp_key(email, action),attemptsKey])
     }
 
-    async signup(inputs:{role:RoleEnum,fullName:string,email:string,phone:string,password:string}){
-        const { role, fullName, email, phone, password } = inputs;
+    async signup(inputs:{role:RoleEnum,fullName:string,email:string,phone:string,password:string,gender?:GenderEnum}){
+        const { role, fullName, email, phone, password,gender } = inputs;
 
         const existEmail = await this.userRepo.findOne({ email });
         if (existEmail) {
@@ -127,7 +128,8 @@ class AuthService{
                 fullName,
                 email,
                 phone,
-                password
+                password,
+                gender
             }
         });
 
