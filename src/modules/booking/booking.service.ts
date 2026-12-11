@@ -21,6 +21,7 @@ import {
 } from "../../common/exception/app.exception.js";
 import { Decrypt } from "../../common/security/encryption.security.js";
 import notificationService from "../notification/notification.service.js";
+import { fcmService } from "../../common/service/notification.service.js";
 
 const MAX_PENDING_PER_STUDENT = 5;
 
@@ -68,6 +69,7 @@ class BookingService {
     private readonly bookingRepo = new BookingRepo();
     private readonly bedRepo = new BedRepo();
     private readonly propertyRepo = new PropertyRepo();
+    private readonly fcmService =  fcmService;
 
     constructor() {}
 
@@ -158,6 +160,14 @@ class BookingService {
             body: `${user.fullName} requested Bed ${bed.label} in ${property.title}.`,
             data: { bookingId: booking._id.toString(), propertyId: property._id.toString() },
         });
+
+        await this.fcmService.sendNotifications({
+            tokens:await this.fcmService.getFCMs({userId:user._id}),
+            notification:{
+                title:"New booking request",
+                body:`${user.fullName} requested Bed ${bed.label} in ${property.title}.`
+            }
+        })
 
         return booking;
     }
@@ -257,6 +267,7 @@ class BookingService {
             body: `${user.fullName} cancelled request ${before.code}.`,
             data: { bookingId: before._id.toString() },
         });
+
 
         return { _id: before._id, status: BookingStatusEnum.cancelled };
     }
@@ -366,15 +377,15 @@ class BookingService {
                 },
             });
             await Promise.all(
-                others.map((other) =>
-                    notificationService.notify({
+                others.map((other) =>{
+                        notificationService.notify({
                         userId: other.studentId,
                         type: NotificationTypeEnum.booking,
                         title: "Request not accepted",
                         body: `Bed ${bed.label} was allocated to another student (${other.code}).`,
                         data: { bookingId: other._id.toString() },
                     })
-                )
+                })
             );
         }
 

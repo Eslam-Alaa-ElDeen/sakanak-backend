@@ -23,6 +23,7 @@ export const loginSchema={
     body:zod.object({
         identifier:zod.string().trim().min(3).max(254),
         password:zod.string().min(1).max(128),
+        FCM:zod.string().optional(),
     })
 }
 export const resendOtpSchema={

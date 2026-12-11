@@ -3,9 +3,11 @@ import { NotificationRepo } from "../../DB/repositories/notification.repo.js";
 import { Inotification, Iuser } from "../../common/interface";
 import { NotificationFilterEnum, NotificationTypeEnum } from "../../common/utils/index.js";
 import { NotFoundException } from "../../common/exception/app.exception.js";
+import { fcmService } from "../../common/service/notification.service.js";
 
 class NotificationService {
     private readonly notificationRepo = new NotificationRepo();
+    private readonly fcmService =  fcmService;
 
     constructor() {}
 
@@ -27,6 +29,13 @@ class NotificationService {
                     ...(data ? { data } : {}),
                 }
             });
+            await this.fcmService.sendNotifications({
+                tokens:await this.fcmService.getFCMs({userId}),
+                notification:{
+                    title,
+                    body
+                }
+            })
         } catch (error) {
             console.error("failed to create notification", error);
         }

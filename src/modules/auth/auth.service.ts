@@ -26,6 +26,7 @@ import { tokenService } from "../../common/service/token.service.js"
 import { OTP_MAX_ATTEMPTS, OTP_MAX_TRAILS, OTP_TRAILS_TTL, OTP_TTL, SALT } from "../../config/config.service.js"
 import { Hash } from "../../common/security"
 import { fcmService } from "../../common/service/notification.service.js"
+import { log } from "console"
 
 
 
@@ -187,7 +188,7 @@ class AuthService{
         if (!user.confirmEmail) {
             throw new ForbiddenException("please confirm your email first");
         }
-
+        console.log({FCM})
         const credentials = await tokenService.createLoginCredentials({ user });
         if(FCM){
             await this.fcmService.addFCM({
