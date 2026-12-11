@@ -93,6 +93,23 @@ export class RedisService{
             throw error;
         }
     }
+
+
+    async sAdd({ key, value }: { key: string; value: string }) {
+        return await this.redisClient.sAdd(key, value);
+    }
+
+    async sRem({ key, value }: { key: string; value: string }) {
+        return await this.redisClient.sRem(key, value);
+    }
+
+    async sMembers({ key }: { key: string }) {
+        return await this.redisClient.sMembers(key);
+    }
+
+    async sCard({ key }: { key: string }) {
+        return await this.redisClient.sCard(key);
+    }
 }
 
 export const RedisInstance=new RedisService();

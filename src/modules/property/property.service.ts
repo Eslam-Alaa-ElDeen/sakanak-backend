@@ -550,7 +550,7 @@ class PropertyService {
 
     async reviewQueue({ page, limit }: { page?: number; limit?: number }) {
         return await this.propertyRepo.paginate(
-            { status: PropertyStatusEnum.underReview },
+            { status: {$in:[PropertyStatusEnum.underReview,PropertyStatusEnum.draft]} },
             {
                 page: page ?? 1,
                 limit: limit ?? 10,

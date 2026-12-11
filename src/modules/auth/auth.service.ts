@@ -25,12 +25,14 @@ import { RedisInstance } from "../../DB/redis.connection.js"
 import { tokenService } from "../../common/service/token.service.js"
 import { OTP_MAX_ATTEMPTS, OTP_MAX_TRAILS, OTP_TRAILS_TTL, OTP_TTL, SALT } from "../../config/config.service.js"
 import { Hash } from "../../common/security"
+import { fcmService } from "../../common/service/notification.service.js"
 
 
 
 class AuthService{
     private readonly userRepo=new UserRepo();
     private readonly cacheService=RedisInstance;
+    private readonly fcmService=fcmService;
 
     constructor(){}
 
@@ -171,7 +173,7 @@ class AuthService{
     }
 
     async login(
-        { identifier, password }: { identifier: string; password: string }
+        { identifier, password ,FCM}: { identifier: string; password: string ,FCM?:string}
     ) {
         const filter = identifier.includes("@")
             ? { email: identifier.toLowerCase() }
@@ -187,6 +189,12 @@ class AuthService{
         }
 
         const credentials = await tokenService.createLoginCredentials({ user });
+        if(FCM){
+            await this.fcmService.addFCM({
+                userId:user._id,
+                FCM
+            })
+        }
         return { ...credentials, user: this.formatUser(user) };
     }
 
