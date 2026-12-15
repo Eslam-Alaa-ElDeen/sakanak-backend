@@ -162,17 +162,18 @@ class UserService {
         payload: JwtPayloadType,
         { actions = LogoutTypeEnum.ONE }: { actions: LogoutTypeEnum }
     ) {
-        await this.fcmService.removeFCMUser({userId:user._id})
         switch (actions) {
             case LogoutTypeEnum.ALL: {
                 // every token issued before this time is rejected by the authentication middleware
                 user.changeCredentialTime = new Date();
                 await user.save();
+                await this.fcmService.removeFCMUser({userId:user._id})
                 return "users logged out successfully";
             }
             case LogoutTypeEnum.ONE:
             default: {
                 await this.tokenService.createRevokeToken(payload);
+                await this.fcmService.removeFCMUser({userId:user._id})
                 return "user logged out successfully";
             }
         }
