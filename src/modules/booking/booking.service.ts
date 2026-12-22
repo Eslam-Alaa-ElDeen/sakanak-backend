@@ -4,7 +4,7 @@ import { HydratedDocument, QueryFilter, Types } from "mongoose";
 import { BookingRepo } from "../../DB/repositories/booking.repo.js";
 import { BedRepo } from "../../DB/repositories/bed.repo.js";
 import { PropertyRepo } from "../../DB/repositories/property.repo.js";
-import { Ibooking, Iuser } from "../../common/interface";
+import { Ibooking, Iproperty, Iuser } from "../../common/interface";
 import {
     BedStatusEnum,
     BookingFilterEnum,
@@ -21,7 +21,6 @@ import {
 } from "../../common/exception/app.exception.js";
 import { Decrypt } from "../../common/security/encryption.security.js";
 import notificationService from "../notification/notification.service.js";
-import { fcmService } from "../../common/service/notification.service.js";
 
 const MAX_PENDING_PER_STUDENT = 5;
 
@@ -34,6 +33,10 @@ const STATUS_GROUPS: Record<BookingFilterEnum, BookingStatusEnum[]> = {
 };
 
 type UserDoc = HydratedDocument<Iuser>;
+type BookingDoc = HydratedDocument<Ibooking>;
+
+// a request in one of these statuses still counts (it holds a bed or may hold one)
+const LIVE_STATUSES = [BookingStatusEnum.pending, BookingStatusEnum.approved, BookingStatusEnum.movedIn];
 
 interface IPopulatedBooking {
     _id: Types.ObjectId;
@@ -43,6 +46,8 @@ interface IPopulatedBooking {
     durationMonths: number;
     pricePerMonth: number;
     rejectReason?: string;
+    isWholeProperty?: boolean;
+    bedIds?: Types.ObjectId[];
     createdAt: Date;
     studentId?: {
         _id: Types.ObjectId;
@@ -69,7 +74,6 @@ class BookingService {
     private readonly bookingRepo = new BookingRepo();
     private readonly bedRepo = new BedRepo();
     private readonly propertyRepo = new PropertyRepo();
-    private readonly fcmService =  fcmService;
 
     constructor() {}
 
@@ -89,6 +93,24 @@ class BookingService {
             ),
         ]);
         return { all, pending, approved, rejected, cancelled };
+    }
+
+    private assertGenderPolicy(property: Iproperty, user: UserDoc): void {
+        if (property.genderPolicy === GenderPolicyEnum.any) return;
+        if (!user.gender) {
+            throw new BadRequestException("add your gender to your profile before booking this property");
+        }
+        if ((user.gender as string) !== (property.genderPolicy as string)) {
+            throw new ForbiddenException(`this property accepts ${property.genderPolicy} students only`);
+        }
+    }
+
+    // gives back every bed that this booking holds (approve failed / approved booking cancelled)
+    private async releaseBeds(bookingId: Types.ObjectId, from: BedStatusEnum) {
+        await this.bedRepo.updateMany({
+            filter: { bookingId, status: from },
+            update: { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } },
+        });
     }
 
     // ---------- student ----------
@@ -114,19 +136,12 @@ class BookingService {
             throw new ConflictException("this bed is not available");
         }
 
-        if (property.genderPolicy !== GenderPolicyEnum.any) {
-            if (!user.gender) {
-                throw new BadRequestException("add your gender to your profile before booking this property");
-            }
-            if ((user.gender as string) !== (property.genderPolicy as string)) {
-                throw new ForbiddenException(`this property accepts ${property.genderPolicy} students only`);
-            }
-        }
+        this.assertGenderPolicy(property, user);
 
         const liveRequest = await this.bookingRepo.findOne({
             studentId: user._id,
-            bedId: bed._id,
-            status: { $in: [BookingStatusEnum.pending, BookingStatusEnum.approved, BookingStatusEnum.movedIn] },
+            $or: [{ bedId: bed._id }, { bedIds: bed._id }],
+            status: { $in: LIVE_STATUSES },
         });
         if (liveRequest) {
             throw new ConflictException("you already have a request for this bed");
@@ -161,13 +176,72 @@ class BookingService {
             data: { bookingId: booking._id.toString(), propertyId: property._id.toString() },
         });
 
-        await this.fcmService.sendNotifications({
-            tokens:await this.fcmService.getFCMs({userId:user._id}),
-            notification:{
-                title:"New booking request",
-                body:`${user.fullName} requested Bed ${bed.label} in ${property.title}.`
-            }
-        })
+        return booking;
+    }
+
+    // the student asks for the whole property: every bed in one request.
+    // Allowed only while none of its beds is held or occupied.
+    async createWholeProperty(
+        { propertyId, moveInDate, durationMonths }: { propertyId: string; moveInDate: Date; durationMonths: number },
+        user: UserDoc
+    ) {
+        const property = await this.propertyRepo.findOne({
+            _id: propertyId,
+            status: PropertyStatusEnum.active,
+        });
+        if (!property) {
+            throw new NotFoundException("Property not found");
+        }
+
+        this.assertGenderPolicy(property, user);
+
+        const beds = await this.bedRepo.find({ propertyId: property._id }, { sort: { label: 1 } });
+        if (!beds.length) {
+            throw new ConflictException("this property has no beds");
+        }
+        if (beds.some((bed) => bed.status !== BedStatusEnum.available)) {
+            throw new ConflictException("the whole property can be booked only when none of its beds is booked");
+        }
+
+        const liveRequest = await this.bookingRepo.findOne({
+            studentId: user._id,
+            propertyId: property._id,
+            status: { $in: LIVE_STATUSES },
+        });
+        if (liveRequest) {
+            throw new ConflictException("you already have a request in this property, cancel it first");
+        }
+
+        const pendingCount = await this.bookingRepo.countDocuments({
+            studentId: user._id,
+            status: BookingStatusEnum.pending,
+        });
+        if (pendingCount >= MAX_PENDING_PER_STUDENT) {
+            throw new ConflictException(`you can have ${MAX_PENDING_PER_STUDENT} pending requests at most`);
+        }
+
+        const booking = await this.bookingRepo.create({
+            data: {
+                code: await this.generateCode(),
+                studentId: user._id,
+                ownerId: property.owner,
+                propertyId: property._id,
+                bedId: beds[0]!._id,
+                bedIds: beds.map((bed) => bed._id),
+                isWholeProperty: true,
+                moveInDate,
+                durationMonths,
+                pricePerMonth: beds.reduce((sum, bed) => sum + bed.price, 0),
+            },
+        });
+
+        await notificationService.notify({
+            userId: property.owner,
+            type: NotificationTypeEnum.booking,
+            title: "New whole property request",
+            body: `${user.fullName} requested the whole property ${property.title} (${beds.length} beds).`,
+            data: { bookingId: booking._id.toString(), propertyId: property._id.toString() },
+        });
 
         return booking;
     }
@@ -210,6 +284,8 @@ class BookingService {
                     durationMonths: booking.durationMonths,
                     pricePerMonth: booking.pricePerMonth,
                     rejectReason: booking.rejectReason ?? null,
+                    isWholeProperty: !!booking.isWholeProperty,
+                    bedsCount: booking.isWholeProperty ? booking.bedIds?.length ?? 0 : 1,
                     createdAt: booking.createdAt,
                     property: booking.propertyId
                         ? {
@@ -221,7 +297,9 @@ class BookingService {
                             city: booking.propertyId.city ?? null,
                         }
                         : null,
-                    bed: booking.bedId ? { _id: booking.bedId._id, label: booking.bedId.label, roomName } : null,
+                    bed: booking.bedId && !booking.isWholeProperty
+                        ? { _id: booking.bedId._id, label: booking.bedId.label, roomName }
+                        : null,
                     owner: booking.ownerId
                         ? {
                             _id: booking.ownerId._id,
@@ -251,8 +329,11 @@ class BookingService {
             throw new NotFoundException("Booking not found or it cannot be cancelled");
         }
 
-        // an approved request was holding the bed, so we release it
-        if (before.status === BookingStatusEnum.approved) {
+        // an approved request was holding the bed(s), so we release it
+        if (before.status === BookingStatusEnum.approved && before.isWholeProperty) {
+            await this.releaseBeds(before._id, BedStatusEnum.pending);
+            void aiSyncService.syncProperty(before.propertyId);
+        } else if (before.status === BookingStatusEnum.approved) {
             await this.bedRepo.findOneAndUpdate(
                 { _id: before.bedId, bookingId: before._id, status: BedStatusEnum.pending },
                 { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } }
@@ -308,6 +389,8 @@ class BookingService {
                 durationMonths: booking.durationMonths,
                 pricePerMonth: booking.pricePerMonth,
                 rejectReason: booking.rejectReason ?? null,
+                isWholeProperty: !!booking.isWholeProperty,
+                bedsCount: booking.isWholeProperty ? booking.bedIds?.length ?? 0 : 1,
                 createdAt: booking.createdAt,
                 student: booking.studentId
                     ? {
@@ -320,7 +403,9 @@ class BookingService {
                     }
                     : null,
                 property: booking.propertyId ? { _id: booking.propertyId._id, title: booking.propertyId.title } : null,
-                bed: booking.bedId ? { _id: booking.bedId._id, label: booking.bedId.label } : null,
+                bed: booking.bedId && !booking.isWholeProperty
+                    ? { _id: booking.bedId._id, label: booking.bedId.label }
+                    : null,
             };
         });
 
@@ -335,6 +420,10 @@ class BookingService {
         });
         if (!booking) {
             throw new NotFoundException("Booking request not found or already handled");
+        }
+
+        if (booking.isWholeProperty) {
+            return await this.approveWholeProperty(booking);
         }
 
         // 1) hold the bed. Only one request can win this atomic update
@@ -363,8 +452,9 @@ class BookingService {
         }
 
         // 3) the other requests on the same bed can't be served anymore
+        //    (a whole-property request that includes this bed can't be served either)
         const others = await this.bookingRepo.find({
-            bedId: booking.bedId,
+            $or: [{ bedId: booking.bedId }, { bedIds: booking.bedId }],
             status: BookingStatusEnum.pending,
             _id: { $ne: booking._id },
         });
@@ -394,6 +484,80 @@ class BookingService {
             type: NotificationTypeEnum.booking,
             title: "Booking approved",
             body: `Your request ${booking.code} was approved. You can now see the owner's contact details.`,
+            data: { bookingId: booking._id.toString() },
+        });
+
+        return approved;
+    }
+
+    private async approveWholeProperty(booking: BookingDoc) {
+        const bedIds = booking.bedIds ?? [];
+
+        // the request covers the beds that existed when it was made, the property must still have exactly those
+        const currentBeds = await this.bedRepo.find({ propertyId: booking.propertyId });
+        const sameBeds =
+            currentBeds.length === bedIds.length &&
+            currentBeds.every((bed) => bedIds.some((id) => id.equals(bed._id)));
+        if (!bedIds.length || !sameBeds) {
+            throw new ConflictException(
+                "the rooms or beds of the property changed after this request, reject it so the student can request again"
+            );
+        }
+
+        // 1) hold every bed at once. All or nothing: if one bed was taken, give back the ones we got
+        const held = await this.bedRepo.updateMany({
+            filter: { _id: { $in: bedIds }, propertyId: booking.propertyId, status: BedStatusEnum.available },
+            update: { status: BedStatusEnum.pending, tenantId: booking.studentId, bookingId: booking._id },
+        });
+        if (held.modifiedCount !== bedIds.length) {
+            await this.releaseBeds(booking._id, BedStatusEnum.pending);
+            throw new ConflictException("a bed in this property is no longer available");
+        }
+
+        // 2) approve the request, and give the beds back if somebody changed it in the meantime
+        const approved = await this.bookingRepo.findOneAndUpdate(
+            { _id: booking._id, status: BookingStatusEnum.pending },
+            { status: BookingStatusEnum.approved, approvedAt: new Date() }
+        );
+        if (!approved) {
+            await this.releaseBeds(booking._id, BedStatusEnum.pending);
+            throw new ConflictException("the request was changed, try again");
+        }
+        // held beds must not appear in the assistant results
+        void aiSyncService.syncProperty(booking.propertyId);
+
+        // 3) every other pending request in this property can't be served anymore
+        const others = await this.bookingRepo.find({
+            propertyId: booking.propertyId,
+            status: BookingStatusEnum.pending,
+            _id: { $ne: booking._id },
+        });
+        if (others.length) {
+            await this.bookingRepo.updateMany({
+                filter: { _id: { $in: others.map((other) => other._id) }, status: BookingStatusEnum.pending },
+                update: {
+                    status: BookingStatusEnum.rejected,
+                    rejectReason: "The whole property was booked by another student",
+                },
+            });
+            await Promise.all(
+                others.map((other) =>
+                    notificationService.notify({
+                        userId: other.studentId,
+                        type: NotificationTypeEnum.booking,
+                        title: "Request not accepted",
+                        body: `The whole property was booked by another student (${other.code}).`,
+                        data: { bookingId: other._id.toString() },
+                    })
+                )
+            );
+        }
+
+        await notificationService.notify({
+            userId: booking.studentId,
+            type: NotificationTypeEnum.booking,
+            title: "Booking approved",
+            body: `Your request ${booking.code} for the whole property was approved. You can now see the owner's contact details.`,
             data: { bookingId: booking._id.toString() },
         });
 

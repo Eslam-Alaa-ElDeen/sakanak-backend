@@ -8,6 +8,7 @@ import bookingService from "./booking.service.js";
 import {
     bookingParamsSchema,
     createBookingSchema,
+    createWholePropertyBookingSchema,
     listMyBookingsSchema,
     listRequestsSchema,
     rejectBookingSchema,
@@ -32,6 +33,20 @@ router.post(
         async (req: express.Request, res: express.Response, next: express.NextFunction) => {
             const data = await bookingService.create(req.body, req.user!);
             return { status: 201, message: true, data, extra: "booking request sent to the owner" };
+        }
+    )
+);
+
+// one request for every bed of the property (allowed only while none of its beds is booked)
+router.post(
+    "/whole-property",
+    authentication(TOKEN_TYPE.access),
+    authorization([RoleEnum.student]),
+    Validation(createWholePropertyBookingSchema),
+    responseFormatter(
+        async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+            const data = await bookingService.createWholeProperty(req.body, req.user!);
+            return { status: 201, message: true, data, extra: "whole property booking request sent to the owner" };
         }
     )
 );

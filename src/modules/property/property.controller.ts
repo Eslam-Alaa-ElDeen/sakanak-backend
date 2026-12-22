@@ -10,6 +10,7 @@ import propertyService from "./property.service.js";
 import {
     addBedSchema,
     addRoomSchema,
+    adminDeleteSchema,
     bedParamsSchema,
     createPropertySchema,
     deletePhotosSchema,
@@ -107,6 +108,20 @@ router.get(
         async (req: express.Request, res: express.Response, next: express.NextFunction) => {
             const data = await propertyService.reviewQueue(req.query as { page?: number; limit?: number });
             return { status: 200, message: true, data };
+        }
+    )
+);
+
+// admin: delete the property for good with its rooms, beds, photos and favorites (live bookings are cancelled)
+router.delete(
+    "/admin/:propertyId",
+    authentication(TOKEN_TYPE.access),
+    authorization([RoleEnum.admin]),
+    Validation(adminDeleteSchema),
+    responseFormatter(
+        async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+            const data = await propertyService.adminRemove(req.params.propertyId as string, req.body ?? {});
+            return { status: 200, message: true, data, extra: "property and all its rooms and beds deleted" };
         }
     )
 );

@@ -7,6 +7,8 @@ export interface Ibooking {
     ownerId: mongoose.Types.ObjectId;
     propertyId: mongoose.Types.ObjectId;
     bedId: mongoose.Types.ObjectId;
+    isWholeProperty: boolean;
+    bedIds?: mongoose.Types.ObjectId[];
     moveInDate: Date;
     durationMonths: number;
     pricePerMonth: number;

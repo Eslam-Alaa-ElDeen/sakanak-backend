@@ -550,7 +550,8 @@ class PropertyService {
 
     async reviewQueue({ page, limit }: { page?: number; limit?: number }) {
         return await this.propertyRepo.paginate(
-            { status: {$in:[PropertyStatusEnum.underReview,PropertyStatusEnum.draft]} },
+            // only a submitted listing can be reviewed, a draft is still incomplete
+            { status: PropertyStatusEnum.underReview },
             {
                 page: page ?? 1,
                 limit: limit ?? 10,
@@ -589,6 +590,67 @@ class PropertyService {
         });
 
         return { _id: property._id, status: property.status };
+    }
+
+    // hard delete by the admin: the property, its rooms, all its beds, photos, favorites and AI documents.
+    // Live bookings (pending / approved / moved in) are cancelled and their students are notified,
+    // the booking documents themselves stay as history for the student and the owner.
+    async adminRemove(propertyId: string, { reason }: { reason?: string }) {
+        const property = await this.propertyRepo.findById(propertyId);
+        if (!property) {
+            throw new NotFoundException("Property not found");
+        }
+
+        const liveStatuses = [BookingStatusEnum.pending, BookingStatusEnum.approved, BookingStatusEnum.movedIn];
+        const [beds, liveBookings] = await Promise.all([
+            this.bedRepo.find({ propertyId: property._id }),
+            this.bookingRepo.find({ propertyId: property._id, status: { $in: liveStatuses } }),
+        ]);
+
+        const cancelReason = reason ?? "The listing was removed by the admin";
+        if (liveBookings.length) {
+            await this.bookingRepo.updateMany({
+                filter: { _id: { $in: liveBookings.map((booking) => booking._id) }, status: { $in: liveStatuses } },
+                update: { status: BookingStatusEnum.cancelled, rejectReason: cancelReason },
+            });
+        }
+
+        // rooms live inside the property document, so deleting it deletes the rooms
+        await this.bedRepo.deleteMany({ filter: { propertyId: property._id } });
+        await this.propertyRepo.deleteOne({ filter: { _id: property._id } });
+        await this.favoriteRepo.deleteMany({ filter: { propertyId: property._id } });
+        await this.cloudService
+            .deleteFolderByPrefix({ Prefix: `Property/${property.folderId}` })
+            .catch(() => null);
+
+        void aiSyncService.removeDocuments(AssistantDocumentTypeEnum.apartment, [property._id]);
+        void aiSyncService.removeDocuments(AssistantDocumentTypeEnum.bed, beds.map((bed) => bed._id));
+
+        await Promise.all([
+            notificationService.notify({
+                userId: property.owner,
+                type: NotificationTypeEnum.property,
+                title: "Listing removed",
+                body: `${property.title} was removed by the admin: ${cancelReason}`,
+                data: { propertyId: property._id.toString() },
+            }),
+            ...liveBookings.map((booking) =>
+                notificationService.notify({
+                    userId: booking.studentId,
+                    type: NotificationTypeEnum.booking,
+                    title: "Booking cancelled",
+                    body: `Your booking ${booking.code} in ${property.title} was cancelled because the listing was removed.`,
+                    data: { bookingId: booking._id.toString() },
+                })
+            ),
+        ]);
+
+        return {
+            _id: property._id,
+            roomsDeleted: property.rooms.length,
+            bedsDeleted: beds.length,
+            bookingsCancelled: liveBookings.length,
+        };
     }
 
     // ---------- student browsing ----------
@@ -672,7 +734,7 @@ class PropertyService {
             throw new NotFoundException("Property not found");
         }
 
-        const [beds, owner, favorite, approvedBooking, ownerResponseRate] = await Promise.all([
+        const [beds, owner, favorite, approvedBooking, ownerResponseRate, liveRequest] = await Promise.all([
             this.bedRepo.find({ propertyId: property._id }, { sort: { label: 1 } }),
             this.userRepo.findById(property.owner.toString()),
             this.favoriteRepo.findOne({ userId: user._id, propertyId: property._id }),
@@ -682,7 +744,30 @@ class PropertyService {
                 status: { $in: [BookingStatusEnum.approved, BookingStatusEnum.movedIn] },
             }),
             userService.responseRate(property.owner),
+            this.bookingRepo.findOne({
+                studentId: user._id,
+                propertyId: property._id,
+                status: { $in: [BookingStatusEnum.pending, BookingStatusEnum.approved, BookingStatusEnum.movedIn] },
+            }),
         ]);
+
+        // the "book the whole property" button: every bed is free and the student has no request here yet
+        const allBedsAvailable = beds.length > 0 && beds.every((bed) => bed.status === BedStatusEnum.available);
+        const genderAllowed =
+            property.genderPolicy === GenderPolicyEnum.any ||
+            !user.gender ||
+            (user.gender as string) === (property.genderPolicy as string);
+        const wholeProperty = {
+            canBook:
+                user.role === RoleEnum.student &&
+                !isOwner &&
+                property.status === PropertyStatusEnum.active &&
+                allBedsAvailable &&
+                genderAllowed &&
+                !liveRequest,
+            bedsCount: beds.length,
+            pricePerMonth: beds.reduce((sum, bed) => sum + bed.price, 0),
+        };
 
         // exact address / location / owner phone are revealed only after the owner approves the student
         const hasAccess = isOwner || isAdmin || !!approvedBooking;
@@ -726,6 +811,7 @@ class PropertyService {
             photos: property.photos,
             isVerified: !!property.verifiedAt,
             isFavorite: !!favorite,
+            wholeProperty,
             rooms,
             address: hasAccess ? property.address ?? null : null,
             location: hasAccess ? this.exactLocation(property) : this.approxLocation(property),
@@ -819,6 +905,7 @@ class PropertyService {
                 _id: Types.ObjectId;
                 status: BookingStatusEnum;
                 updatedAt: Date;
+                isWholeProperty?: boolean;
                 studentId?: { fullName?: string };
                 propertyId?: { title?: string };
                 bedId?: { label?: string };
@@ -827,9 +914,9 @@ class PropertyService {
                 type: "booking",
                 bookingId: populated._id,
                 status: populated.status,
-                message: `${populated.studentId?.fullName ?? "A student"} ${bookingText[populated.status]} Bed ${
-                    populated.bedId?.label ?? ""
-                } in ${populated.propertyId?.title ?? "your property"}`,
+                message: `${populated.studentId?.fullName ?? "A student"} ${bookingText[populated.status]} ${
+                    populated.isWholeProperty ? "the whole property" : `Bed ${populated.bedId?.label ?? ""} in`
+                } ${populated.propertyId?.title ?? "your property"}`,
                 createdAt: populated.updatedAt,
             };
         });

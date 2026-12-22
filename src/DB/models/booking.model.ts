@@ -25,10 +25,21 @@ const bookingSchema = new mongoose.Schema<Ibooking>(
             ref: "Property",
             required: true,
         },
+        // for a whole-property booking this is the first bed (label order), the full list is in bedIds
         bedId: {
             type: mongoose.Types.ObjectId,
             ref: "Bed",
             required: true,
+        },
+        isWholeProperty: {
+            type: Boolean,
+            default: false,
+        },
+        // only for a whole-property booking: every bed of the property when the request was made
+        bedIds: {
+            type: [mongoose.Types.ObjectId],
+            ref: "Bed",
+            default: undefined,
         },
         moveInDate: {
             type: Date,
@@ -62,6 +73,8 @@ const bookingSchema = new mongoose.Schema<Ibooking>(
 bookingSchema.index({ studentId: 1, status: 1, createdAt: -1 });
 bookingSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
 bookingSchema.index({ bedId: 1, status: 1 });
+bookingSchema.index({ bedIds: 1, status: 1 }, { sparse: true });
+bookingSchema.index({ propertyId: 1, status: 1 });
 
 // a student can't have two live requests on the same bed
 bookingSchema.index(

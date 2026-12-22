@@ -696,6 +696,7 @@ Fixed paths such as `/explore` are declared before `/:propertyId`, so they are n
 | `DELETE` | `/property/:propertyId` | Owner | Delete or archive a listing. |
 | `PATCH` | `/property/:propertyId/submit` | Owner | Submit a draft or rejected listing for review. |
 | `PATCH` | `/property/:propertyId/review` | Admin | Approve or reject a listing. |
+| `DELETE` | `/property/admin/:propertyId` | Admin | Delete a listing for good with its rooms, beds, photos and favourites. Optional body `{ reason }`. Live bookings are cancelled and their students notified. Returns `{ _id, roomsDeleted, bedsDeleted, bookingsCancelled }`. |
 | `POST` | `/property/:propertyId/rooms` | Owner | Add a room with its beds. |
 | `DELETE` | `/property/:propertyId/rooms/:roomId` | Owner | Delete a room and its beds. |
 | `POST` | `/property/:propertyId/rooms/:roomId/beds` | Owner | Add a bed to a room. |
@@ -783,6 +784,7 @@ All routes are for students.
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `POST` | `/booking` | Student | Request a bed. |
+| `POST` | `/booking/whole-property` | Student | Request every bed of a property in one booking. Body `{ propertyId, moveInDate, durationMonths }`. Allowed only when no bed is held or occupied. `GET /property/:propertyId` returns `wholeProperty: { canBook, bedsCount, pricePerMonth }` to show the button. |
 | `GET` | `/booking/mine` | Student | The student's bookings. |
 | `GET` | `/booking/requests` | Owner | Booking requests received. |
 | `PATCH` | `/booking/:bookingId/approve` | Owner | Approve a pending request and hold the bed. |

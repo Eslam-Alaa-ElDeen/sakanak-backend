@@ -143,6 +143,36 @@ class OccupancyService {
             throw new ConflictException("the booking is not approved anymore");
         }
 
+        // a whole-property booking holds every bed of the property, they all move in together
+        if (booking.isWholeProperty) {
+            const bedsCount = booking.bedIds?.length ?? 0;
+            const result = await this.bedRepo.updateMany({
+                filter: { bookingId: booking._id, status: BedStatusEnum.pending },
+                update: { status: BedStatusEnum.occupied },
+            });
+            if (result.modifiedCount !== bedsCount) {
+                await this.bedRepo.updateMany({
+                    filter: { bookingId: booking._id, status: BedStatusEnum.occupied },
+                    update: { status: BedStatusEnum.pending },
+                });
+                await this.bookingRepo.findOneAndUpdate(
+                    { _id: booking._id },
+                    { status: BookingStatusEnum.approved, $unset: { movedInAt: "" } }
+                );
+                throw new ConflictException("the beds changed, try again");
+            }
+
+            await notificationService.notify({
+                userId: booking.studentId,
+                type: NotificationTypeEnum.booking,
+                title: "Move-in confirmed",
+                body: `Your move-in for the whole property (${bedsCount} beds) was confirmed. Welcome home!`,
+                data: { bookingId: booking._id.toString() },
+            });
+
+            return await this.bedRepo.findById(bed._id.toString());
+        }
+
         const updatedBed = await this.bedRepo.findOneAndUpdate(
             { _id: bed._id, status: BedStatusEnum.pending, bookingId: booking._id },
             { status: BedStatusEnum.occupied }
@@ -184,6 +214,26 @@ class OccupancyService {
         );
         if (!booking) {
             throw new ConflictException("the booking is not active anymore");
+        }
+
+        // a whole-property booking: the stay ends for every bed of the property
+        if (booking.isWholeProperty) {
+            await this.bedRepo.updateMany({
+                filter: { bookingId: booking._id, status: BedStatusEnum.occupied },
+                update: { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } },
+            });
+            // the beds are searchable again
+            void aiSyncService.syncProperty(bed.propertyId);
+
+            await notificationService.notify({
+                userId: booking.studentId,
+                type: NotificationTypeEnum.booking,
+                title: "Move-out confirmed",
+                body: "Your stay in the whole property was closed. Thank you for staying with us.",
+                data: { bookingId: booking._id.toString() },
+            });
+
+            return await this.bedRepo.findById(bed._id.toString());
         }
 
         const updatedBed = await this.bedRepo.findOneAndUpdate(

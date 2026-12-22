@@ -171,3 +171,10 @@ export const reviewSchema = {
         { message: "A reason is required when rejecting.", path: ["reason"] }
     ),
 };
+
+export const adminDeleteSchema = {
+    params: propertyIdParams,
+    body: zod.object({
+        reason: zod.string().trim().min(5).max(300).optional(),
+    }).strict().optional(),
+};
