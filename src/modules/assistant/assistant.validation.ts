@@ -1,22 +1,11 @@
 import * as zod from "zod";
 import { generalRules } from "../../common/utils/generalRules.js";
-import {
-    AssistantDocumentTypeEnum,
-    GenderPolicyEnum,
-    LanguageEnum,
-    UniversityEnum
-} from "../../common/utils/index.js";
+import { LanguageEnum } from "../../common/utils/index.js";
 
-// the student sends the sentence and the filters he selected explicitly
+// the student only sends the message he typed in the chat box
 export const searchSchema = {
     body: zod.object({
         query: zod.string().trim().min(2, "Write what you are looking for.").max(300, "The query is too long."),
-        type: zod.enum(AssistantDocumentTypeEnum).optional(),
-        university: zod.enum(UniversityEnum).optional(),
-        maxPrice: zod.number().int().min(100).max(200000).optional(),
-        genderPolicy: zod.enum(GenderPolicyEnum).optional(),
-        availableOnly: zod.boolean().optional(),
-        limit: zod.number().int().min(1).max(10).default(5),
     }).strict(),
 };
 

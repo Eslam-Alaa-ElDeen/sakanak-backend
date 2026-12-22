@@ -858,7 +858,7 @@ Available to every authenticated role. Notifications are created by the system, 
 <summary><strong>Request and response details</strong></summary>
 
 **`POST /assistant/search`**
-- Body (strict): `query` (2 to 300 characters), and optional `type` (`apartment`, `bed`, `faq`), `university`, `maxPrice` (100 to 200000), `genderPolicy`, `availableOnly`, `limit` (1 to 10, default 5).
+- Body (strict): `query` only, the message the student typed (2 to 300 characters). Any other field is rejected. At most 5 results are returned.
 - Returns `{ query, language, message, total, results }`. `language` is `ar` when the query contains Arabic characters, otherwise `en`, and it selects the language of `message`. Each result is one of:
   - `{ "type": "apartment", "property": <card> }`
   - `{ "type": "bed", "bed": { _id, label, price, roomName }, "property": <card> }`
@@ -1327,7 +1327,7 @@ curl "$BASE_URL/notification?filter=unread" -H "Authorization: Bearer <STUDENT_T
 # AI-assisted search
 curl -X POST $BASE_URL/assistant/search \
   -H "Authorization: Bearer <STUDENT_TOKEN>" -H "Content-Type: application/json" \
-  -d '{ "query": "female only room near the university under 2000", "genderPolicy": "female", "maxPrice": 2000, "limit": 5 }'
+  -d '{ "query": "female only room near the university under 2000" }'
 
 # remove a saved listing, and log out of this session
 curl -X DELETE $BASE_URL/favorite/<PROPERTY_ID> -H "Authorization: Bearer <STUDENT_TOKEN>"
