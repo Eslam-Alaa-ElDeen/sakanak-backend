@@ -69,7 +69,6 @@ export abstract class MainRepo<T> {
         return await this.model.findOneAndDelete(filter);
     };
 
-    // returns the document AFTER the update unless options say otherwise (returnDocument:"before")
     findOneAndUpdate = async (
         filter: QueryFilter<T> = {},
         data: UpdateQuery<T>,

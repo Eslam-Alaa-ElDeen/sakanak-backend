@@ -20,7 +20,6 @@ export const Validation = (schema: SchemaType) => {
                 continue;
             }
 
-            // express 5 makes req.query / req.params read only, so we redefine them with the parsed data
             Object.defineProperty(req, key, {
                 value: result.data,
                 writable: true,

@@ -37,7 +37,6 @@ router.post(
     )
 );
 
-// one request for every bed of the property (allowed only while none of its beds is booked)
 router.post(
     "/whole-property",
     authentication(TOKEN_TYPE.access),

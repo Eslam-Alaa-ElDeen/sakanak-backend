@@ -15,7 +15,6 @@ const numberQuery = zod
     .regex(/^\d+$/, "Value must be a positive number.")
     .transform(Number);
 
-// "a,b,c" => ["a","b","c"] and every item is validated by the given schema
 const csvQuery = <T extends string>(item: zod.ZodType<T, string>) =>
     zod
         .string()

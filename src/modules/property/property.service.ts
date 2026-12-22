@@ -41,12 +41,10 @@ const OCCUPANCY_TARGET = 85;
 const NEW_LISTING_DAYS = 7;
 
 const UNIVERSITY_NAMES: Record<UniversityEnum, string> = {
-    // Damanhour University
     [UniversityEnum.du_coll]: "Damanhour University Colleges Complex",
     [UniversityEnum.du_nati]: "Damanhour National University",
     [UniversityEnum.du_nuba]: "Damanhour University - Nubaria Branch",
 
-    // Major Egyptian Universities
     [UniversityEnum.cairo_univ]: "Cairo University",
     [UniversityEnum.ain_shams]: "Ain Shams University",
     [UniversityEnum.alex_univ]: "Alexandria University",
@@ -74,7 +72,6 @@ const UNIVERSITY_NAMES: Record<UniversityEnum, string> = {
     [UniversityEnum.south_valley]: "South Valley University",
     [UniversityEnum.arish_univ]: "Arish University",
 
-    // Fallback
     [UniversityEnum.other]: "Other University",
 };
 
@@ -106,9 +103,6 @@ class PropertyService {
 
     constructor() {}
 
-    // ---------- helpers ----------
-
-    // bed labels are A, B, C ... and always pick the first label that is not used in the property
     private nextLabels(used: string[], count: number): string[] {
         const taken = new Set(used);
         const labels: string[] = [];
@@ -124,7 +118,6 @@ class PropertyService {
         return labels;
     }
 
-    // the exact point is private, others only get a point rounded to ~100m
     private approxLocation(property: PropertyDoc) {
         const coordinates = property.location?.coordinates;
         if (!coordinates || coordinates.length !== 2) return null;
@@ -179,7 +172,6 @@ class PropertyService {
         return map;
     }
 
-    // one query for the beds and one for the favorites of the whole page (no N+1)
     async formatCards(properties: PropertyDoc[], user: UserDoc) {
         const ids = properties.map((property) => property._id);
         const [beds, favorites] = await Promise.all([
@@ -212,8 +204,6 @@ class PropertyService {
             approxLocation: this.approxLocation(property),
         }));
     }
-
-    // ---------- listing wizard (owner) ----------
 
     async create(
         { title, type, price }: { title: string; type: PropertyTypeEnum; price: number },
@@ -258,7 +248,6 @@ class PropertyService {
         const { location, ...fields } = body;
         const set: Record<string, unknown> = { ...fields };
         if (location) {
-            // GeoJSON is [lng, lat]
             set.location = { type: "Point", coordinates: [location.lng, location.lat] };
         }
 
@@ -273,7 +262,6 @@ class PropertyService {
         if (!updated) {
             throw new ConflictException("the property cannot be edited now");
         }
-        // the AI index only holds active properties (a draft is never in it)
         if (updated.status === PropertyStatusEnum.active) void aiSyncService.syncProperty(updated._id);
         return updated;
     }
@@ -520,13 +508,11 @@ class PropertyService {
             throw new ConflictException("the property has pending, approved or active bookings");
         }
 
-        // only an active property is in the AI index, its beds are read before they are deleted
         const wasActive = property.status === PropertyStatusEnum.active;
         const bedIds = wasActive ? (await this.bedRepo.find({ propertyId: property._id })).map((bed) => bed._id) : [];
 
         const history = await this.bookingRepo.countDocuments({ propertyId: property._id });
         if (history > 0) {
-            // keep the booking history, just hide the listing
             await this.propertyRepo.updateOne({
                 filter: { _id: property._id },
                 update: { status: PropertyStatusEnum.archived },
@@ -546,11 +532,8 @@ class PropertyService {
         }
     }
 
-    // ---------- admin review ----------
-
     async reviewQueue({ page, limit }: { page?: number; limit?: number }) {
         return await this.propertyRepo.paginate(
-            // only a submitted listing can be reviewed, a draft is still incomplete
             { status: PropertyStatusEnum.underReview },
             {
                 page: page ?? 1,
@@ -576,7 +559,6 @@ class PropertyService {
             throw new NotFoundException("Property not found or not under review");
         }
 
-        // approved = it becomes searchable by the assistant
         if (approve) void aiSyncService.syncProperty(property._id);
 
         await notificationService.notify({
@@ -592,9 +574,6 @@ class PropertyService {
         return { _id: property._id, status: property.status };
     }
 
-    // hard delete by the admin: the property, its rooms, all its beds, photos, favorites and AI documents.
-    // Live bookings (pending / approved / moved in) are cancelled and their students are notified,
-    // the booking documents themselves stay as history for the student and the owner.
     async adminRemove(propertyId: string, { reason }: { reason?: string }) {
         const property = await this.propertyRepo.findById(propertyId);
         if (!property) {
@@ -615,7 +594,6 @@ class PropertyService {
             });
         }
 
-        // rooms live inside the property document, so deleting it deletes the rooms
         await this.bedRepo.deleteMany({ filter: { propertyId: property._id } });
         await this.propertyRepo.deleteOne({ filter: { _id: property._id } });
         await this.favoriteRepo.deleteMany({ filter: { propertyId: property._id } });
@@ -652,8 +630,6 @@ class PropertyService {
             bookingsCancelled: liveBookings.length,
         };
     }
-
-    // ---------- student browsing ----------
 
     async explore(query: IExploreQuery, user: UserDoc) {
         const filter: QueryFilter<Iproperty> = { status: PropertyStatusEnum.active };
@@ -705,7 +681,6 @@ class PropertyService {
             ? await this.propertyRepo.paginate({ ...base, university: user.university }, options)
             : await this.propertyRepo.paginate(base, options);
 
-        // nothing near the student's university yet, so we show the latest listings
         if (user.university && result.data.length === 0) {
             result = await this.propertyRepo.paginate(base, options);
         }
@@ -751,7 +726,6 @@ class PropertyService {
             }),
         ]);
 
-        // the "book the whole property" button: every bed is free and the student has no request here yet
         const allBedsAvailable = beds.length > 0 && beds.every((bed) => bed.status === BedStatusEnum.available);
         const genderAllowed =
             property.genderPolicy === GenderPolicyEnum.any ||
@@ -769,7 +743,6 @@ class PropertyService {
             pricePerMonth: beds.reduce((sum, bed) => sum + bed.price, 0),
         };
 
-        // exact address / location / owner phone are revealed only after the owner approves the student
         const hasAccess = isOwner || isAdmin || !!approvedBooking;
         const ownerPhone =
             approvedBooking && owner?.phone ? await Decrypt(owner.phone) : null;
@@ -825,8 +798,6 @@ class PropertyService {
             },
         };
     }
-
-    // ---------- owner portfolio ----------
 
     async mine(
         { status, page, limit }: { status?: PropertyStatusEnum; page?: number; limit?: number },

@@ -32,7 +32,6 @@ interface IPopulatedBed {
     } | null;
 }
 
-// a cell that starts with = + - @ can run as a formula when the csv is opened in Excel
 const csvCell = (value: unknown): string => {
     let text = value === undefined || value === null ? "" : String(value);
     if (/^[=+\-@]/.test(text)) text = `'${text}`;
@@ -123,7 +122,6 @@ class OccupancyService {
         };
     }
 
-    // pending bed (approved request) -> occupied bed (agreement signed and student moved in)
     async confirmMoveIn(bedId: string, owner: UserDoc) {
         const bed = await this.bedRepo.findById(bedId);
         if (!bed) {
@@ -143,7 +141,6 @@ class OccupancyService {
             throw new ConflictException("the booking is not approved anymore");
         }
 
-        // a whole-property booking holds every bed of the property, they all move in together
         if (booking.isWholeProperty) {
             const bedsCount = booking.bedIds?.length ?? 0;
             const result = await this.bedRepo.updateMany({
@@ -196,7 +193,6 @@ class OccupancyService {
         return updatedBed;
     }
 
-    // occupied bed -> available bed, and the stay is closed
     async confirmMoveOut(bedId: string, owner: UserDoc) {
         const bed = await this.bedRepo.findById(bedId);
         if (!bed) {
@@ -216,13 +212,11 @@ class OccupancyService {
             throw new ConflictException("the booking is not active anymore");
         }
 
-        // a whole-property booking: the stay ends for every bed of the property
         if (booking.isWholeProperty) {
             await this.bedRepo.updateMany({
                 filter: { bookingId: booking._id, status: BedStatusEnum.occupied },
                 update: { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } },
             });
-            // the beds are searchable again
             void aiSyncService.syncProperty(bed.propertyId);
 
             await notificationService.notify({
@@ -240,7 +234,6 @@ class OccupancyService {
             { _id: bed._id, status: BedStatusEnum.occupied, bookingId: booking._id },
             { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } }
         );
-        // the bed is searchable again
         void aiSyncService.syncBed(bed._id);
 
         await notificationService.notify({

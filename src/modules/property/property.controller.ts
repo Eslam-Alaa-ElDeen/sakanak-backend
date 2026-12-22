@@ -33,8 +33,6 @@ const router=Router({
     caseSensitive:true
 });
 
-// ---------- fixed paths first, so they are not taken as :propertyId ----------
-
 router.get(
     "/explore",
     authentication(TOKEN_TYPE.access),
@@ -112,7 +110,6 @@ router.get(
     )
 );
 
-// admin: delete the property for good with its rooms, beds, photos and favorites (live bookings are cancelled)
 router.delete(
     "/admin/:propertyId",
     authentication(TOKEN_TYPE.access),
@@ -138,8 +135,6 @@ router.post(
         }
     )
 );
-
-// ---------- one property ----------
 
 router.get(
     "/:propertyId",
@@ -205,8 +200,6 @@ router.patch(
         }
     )
 );
-
-// ---------- rooms & beds ----------
 
 router.post(
     "/:propertyId/rooms",
@@ -282,8 +275,6 @@ router.delete(
         }
     )
 );
-
-// ---------- photos ----------
 
 router.post(
     "/:propertyId/photos",

@@ -21,7 +21,6 @@ export interface AiSearchResult {
     id: string;
     document_type: AssistantDocumentTypeEnum;
     metadata: { document_id?: string } & Record<string, unknown>;
-    // lower is closer. It is only for ranking, it is NOT a confidence percentage
     distance: number;
 }
 
@@ -31,7 +30,6 @@ export interface AiSearchResponse {
     results: AiSearchResult[];
 }
 
-// server to server client of the SAKANAK AI (semantic search). The api key never leaves the backend
 export interface AiIndexDocument {
     document_type: AssistantDocumentTypeEnum;
     document_id: string;
@@ -53,7 +51,6 @@ export class AiService {
         });
     }
 
-    // we never forward the raw AI error to the user (it can contain internal details)
     private toException(error: unknown) {
         if (isAxiosError(error)) {
             const status = error.response?.status;
@@ -85,7 +82,6 @@ export class AiService {
     }
 
     async upsertDocument(doc: AiIndexDocument): Promise<void> {
-        // the first call can be slow (the AI server may be waking up / loading the model)
         await this.client.put(`/index/${doc.document_type}/${doc.document_id}`, { text: doc.text, metadata: doc.metadata }, { timeout: 60000 });
     }
 
@@ -93,7 +89,6 @@ export class AiService {
         await this.client.delete(`/index/${type}/${id}`);
     }
 
-    // bulk upsert only, it does not delete what is missing from the list
     async rebuild(documents: AiIndexDocument[]): Promise<void> {
         await this.client.post("/index/rebuild", { documents }, { timeout: 120000 });
     }

@@ -22,10 +22,8 @@ export interface ISearchBody {
     query: string;
 }
 
-// how many results one answer shows
 const RESULTS_LIMIT = 5;
 
-// the AI sample data uses ids like P101, only a real mongo _id can be loaded
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
 const hasArabic = (text: string): boolean => /[؀-ۿ]/.test(text);
@@ -57,12 +55,9 @@ class AssistantService {
             .filter((id): id is string => typeof id === "string" && OBJECT_ID.test(id));
     }
 
-    // MongoDB is the source of truth: the AI only gives the ids and the order,
-    // so the status and the privacy rules are applied here again
     async search(body: ISearchBody, user: UserDoc) {
         const request: AiSearchRequest = {
             query: body.query,
-            // we ask for more than we need because some ids are dropped by the checks below
             n_results: RESULTS_LIMIT * 2,
         };
 
@@ -82,13 +77,11 @@ class AssistantService {
                 : Promise.resolve([]),
         ]);
 
-        // the properties of the apartments and of the beds, only the active ones
         const allPropertyIds = [...new Set([...propertyIds, ...beds.map((bed) => bed.propertyId.toString())])];
         const properties: PropertyDoc[] = allPropertyIds.length
             ? await this.propertyRepo.find({ _id: { $in: allPropertyIds }, status: PropertyStatusEnum.active })
             : [];
 
-        // formatCards hides the address and the phone, and rounds the coordinates (same as the explore page)
         const cards = await propertyService.formatCards(properties, user);
         const cardOf = new Map<string, PropertyCardType>(cards.map((card) => [card._id.toString(), card]));
         const propertyOf = new Map<string, PropertyDoc>(properties.map((property) => [property._id.toString(), property]));
@@ -98,7 +91,6 @@ class AssistantService {
         const results: Record<string, unknown>[] = [];
         const seen = new Set<string>();
 
-        // the order of the AI is kept
         for (const result of ai.results) {
             const id = result.metadata?.document_id;
             if (typeof id !== "string" || !OBJECT_ID.test(id) || seen.has(`${result.document_type}:${id}`)) continue;
@@ -145,8 +137,6 @@ class AssistantService {
         return { query: body.query, language, message, total: results.length, results };
     }
 
-    // ---------- faq (admin) ----------
-
     async createFaq(body: { question: string; answer: string; language: LanguageEnum; isActive: boolean }) {
         const faq = await this.faqRepo.create({ data: body });
         void aiSyncService.syncFaq(faq._id);
@@ -182,7 +172,6 @@ class AssistantService {
         return { ai: (await aiInstance.health()) ? "healthy" : "unreachable" };
     }
 
-    // uploads every active property, available bed and active faq to the AI index (first load / repair)
     async sync() {
         return await aiSyncService.backfill();
     }

@@ -12,7 +12,6 @@ export const Compare=async(plainText:string,cipherText:string):Promise<boolean>=
     return match;
 }
 
-// same input => same output, used only to look a value up (ex: phone) without decrypting it
 export const HashDeterministic=(plainText:string):string=>{
     return createHmac("sha256",ENCRYPTION_KEY).update(plainText).digest("hex")
 }

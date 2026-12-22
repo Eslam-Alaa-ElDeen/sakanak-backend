@@ -69,7 +69,6 @@ export class CloudService {
         return key;
     }
 
-    // uploads one by one so we know exactly what to clean up if one of them fails
     async uploadAssets({
         Bucket = AWS_BUCKET_NAME,
         ACL = ObjectCannedACL.private,

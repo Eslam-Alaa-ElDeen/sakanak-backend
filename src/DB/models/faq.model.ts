@@ -24,7 +24,6 @@ const faqSchema = new mongoose.Schema<Ifaq>(
             enum: LanguageEnum,
             default: LanguageEnum.ar,
         },
-        // an inactive faq is hidden from the assistant (the vector index may still contain it)
         isActive: {
             type: Boolean,
             default: true,

@@ -13,9 +13,6 @@ type FaqDoc = HydratedDocument<Ifaq>;
 
 const TYPE = AssistantDocumentTypeEnum;
 
-// keeps the AI vector index in line with MongoDB. MongoDB stays the source of truth.
-// Every public method swallows its errors: a failed sync is logged and must never fail the user's request.
-// Privacy: the address, the phone and the coordinates are NEVER put in the indexed text.
 class AiSyncService {
     private readonly propertyRepo = new PropertyRepo();
     private readonly bedRepo = new BedRepo();
@@ -30,8 +27,6 @@ class AiSyncService {
             console.error(`ai sync ${action} failed:`, error);
         }
     }
-
-    // ---------- documents ----------
 
     private propertyDocument(property: PropertyDoc): AiIndexDocument {
         const text = [
@@ -108,10 +103,6 @@ class AiSyncService {
         };
     }
 
-    // ---------- reconcile ----------
-
-    // the active property and its available beds are in the index, everything else of it is not.
-    // Call it after anything that changes the property, its rooms/beds or a bed status.
     async syncProperty(propertyIdInput: Types.ObjectId | string): Promise<void> {
         const propertyId = propertyIdInput.toString();
         try {
@@ -137,7 +128,6 @@ class AiSyncService {
         }
     }
 
-    // only the beds of an active property (a bed changed status, e.g. booking / move in / move out)
     async syncBed(bedIdInput: Types.ObjectId | string): Promise<void> {
         const bedId = bedIdInput.toString();
         try {
@@ -157,7 +147,6 @@ class AiSyncService {
         }
     }
 
-    // documents of things that are already deleted from MongoDB (or are about to be)
     async removeDocuments(type: AssistantDocumentTypeEnum, ids: Array<Types.ObjectId | string>): Promise<void> {
         await Promise.all(ids.map((id) => aiInstance.deleteDocument(type, id.toString()).catch((e) => this.log(`delete ${type}`, e))));
     }
@@ -176,10 +165,6 @@ class AiSyncService {
         }
     }
 
-    // ---------- first load ----------
-
-    // uploads everything that should be searchable. It only upserts, it does NOT remove old/sample ids
-    // (the AI side has to clear those). Unlike the hooks it reports the error, so the admin can see a 422.
     async backfill() {
         const properties = await this.propertyRepo.find({ status: PropertyStatusEnum.active });
         const propertyIds = properties.map((p) => p._id);
@@ -198,8 +183,6 @@ class AiSyncService {
             ...faqs.map((f) => this.faqDocument(f)),
         ];
 
-        // one by one: a slow AI server (cold start / embedding) must not fail the whole upload.
-        // A failed document is retried once, then reported, and the others continue.
         const failed: { document_type: string; document_id: string; error: string }[] = [];
         for (const doc of documents) {
             let lastError: unknown;

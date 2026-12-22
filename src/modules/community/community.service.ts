@@ -24,7 +24,6 @@ class CommunityService {
         return { _id: user._id, fullName: user.fullName, image: user.image ?? null };
     }
 
-    // the requests (who wants to join) are private to the creator
     private format(group: GroupDoc, user: UserDoc) {
         const members = group.members as unknown as IPerson[];
         const requests = group.requests as unknown as IPerson[];
@@ -105,7 +104,6 @@ class CommunityService {
         return await this.findFormatted(groupId, user);
     }
 
-    // one atomic update: it only matches while the student is not inside and the group still has a place
     async join(groupId: string, user: UserDoc) {
         const updated = await this.groupRepo.findOneAndUpdate(
             {
@@ -141,7 +139,6 @@ class CommunityService {
         return await this.findFormatted(groupId, user);
     }
 
-    // the creator accepts: the request leaves the queue and the student becomes a member in the same update
     async accept(groupId: string, studentId: string, creator: UserDoc) {
         const updated = await this.groupRepo.findOneAndUpdate(
             {
@@ -191,7 +188,6 @@ class CommunityService {
         return await this.findFormatted(groupId, creator);
     }
 
-    // a member leaves, or a student cancels his own request
     async leave(groupId: string, user: UserDoc) {
         const group = await this.groupRepo.findById(groupId);
         if (!group) {

@@ -78,7 +78,6 @@ class UserService {
         return { ...profile, stats: { bookings, saved } };
     }
 
-    // percentage of the requests that the owner already answered (null when there are no requests yet)
     async responseRate(ownerId: Types.ObjectId): Promise<number | null> {
         const [totalRequests, handledRequests] = await Promise.all([
             this.bookingRepo.countDocuments({
@@ -106,7 +105,6 @@ class UserService {
             user.phone = body.phone;
         }
 
-        // a changed university / student id has to be verified again
         if (
             (body.university && body.university !== user.university) ||
             (body.studentId && body.studentId !== user.studentId)
@@ -164,7 +162,6 @@ class UserService {
     ) {
         switch (actions) {
             case LogoutTypeEnum.ALL: {
-                // every token issued before this time is rejected by the authentication middleware
                 user.changeCredentialTime = new Date();
                 await user.save();
                 await this.fcmService.removeFCMUser({userId:user._id})
@@ -203,7 +200,6 @@ class UserService {
         return imageKey;
     }
 
-    // only property photos and profile images can be streamed
     async getAsset(key: string) {
         const prefix = this.cloudService.prefix;
         const isPropertyPhoto = key.startsWith(`${prefix}/Property/`);

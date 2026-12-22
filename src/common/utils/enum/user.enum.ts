@@ -12,12 +12,10 @@ export enum LanguageEnum{
     ar="ar"
 }
 export enum UniversityEnum {
-    // Damanhour University
     du_nuba = "du_nuba",
     du_coll = "du_coll",
     du_nati = "du_nati",
 
-    // Major Egyptian Universities
     cairo_univ = "cairo_univ",
     ain_shams = "ain_shams",
     alex_univ = "alex_univ",
@@ -45,6 +43,5 @@ export enum UniversityEnum {
     south_valley = "south_valley",
     arish_univ = "arish_univ",
 
-    // Fallback
     other = "other"
 }

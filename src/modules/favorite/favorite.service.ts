@@ -12,7 +12,6 @@ class FavoriteService {
 
     constructor() {}
 
-    // idempotent: saving twice keeps one record
     async add(propertyId: string, user: HydratedDocument<Iuser>) {
         const property = await this.propertyRepo.findOne({
             _id: propertyId,
@@ -47,7 +46,6 @@ class FavoriteService {
             }
         );
 
-        // listings that were archived or taken down are hidden from the saved list
         const properties = data
             .map((favorite) => favorite.propertyId as unknown as HydratedDocument<Iproperty> | null)
             .filter(

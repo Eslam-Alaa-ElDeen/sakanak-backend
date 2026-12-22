@@ -89,7 +89,6 @@ class AuthService{
         }
     }
 
-    // checks the otp and counts wrong attempts so it can't be brute forced
     private async verifyOTP(email:string, action:string, otp:string):Promise<void>{
         const attemptsKey=otp_key_attempts(email, action)
         const attempts=Number(await this.cacheService.getValue(attemptsKey) ?? 0)
@@ -205,7 +204,6 @@ class AuthService{
             confirmEmail: { $exists: true },
         });
 
-        // same answer if the email doesn't exist, so nobody can check which emails are registered
         if (!user) {
             return;
         }
@@ -233,7 +231,6 @@ class AuthService{
 
         await this.verifyOTP(email, "ForgotPassword", otp);
 
-        // the pre save hook hashes the password, so we assign the plain one
         user.password = newPassword;
         user.changeCredentialTime = new Date();
         await user.save();

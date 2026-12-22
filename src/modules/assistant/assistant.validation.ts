@@ -2,7 +2,6 @@ import * as zod from "zod";
 import { generalRules } from "../../common/utils/generalRules.js";
 import { LanguageEnum } from "../../common/utils/index.js";
 
-// the student only sends the message he typed in the chat box
 export const searchSchema = {
     body: zod.object({
         query: zod.string().trim().min(2, "Write what you are looking for.").max(300, "The query is too long."),

@@ -11,7 +11,6 @@ class NotificationService {
 
     constructor() {}
 
-    // called by the other modules. A notification failure must never break the main action
     async notify({ userId, type, title, body, data }: {
         userId: Types.ObjectId | string;
         type: NotificationTypeEnum;

@@ -22,7 +22,6 @@ const router=Router({
     caseSensitive:true
 });
 
-// every search calls an external service, so it has its own limit per student (not per ip)
 const searchLimiter=rateLimit({
     windowMs:60*1000,
     limit:15,
@@ -50,7 +49,6 @@ router.post(
     )
 );
 
-// uploads the real MongoDB data to the AI index. It only upserts, the old sample ids must be cleared on the AI side
 router.post(
     "/sync",
     authentication(TOKEN_TYPE.access),
@@ -62,8 +60,6 @@ router.post(
         }
     )
 );
-
-// ---------- faq (admin) ----------
 
 router.get(
     "/health",

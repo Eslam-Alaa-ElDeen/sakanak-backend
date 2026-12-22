@@ -20,7 +20,6 @@ const router=Router({
     caseSensitive:true
 });
 
-// the community is for students only
 router.get(
     "/",
     authentication(TOKEN_TYPE.access),

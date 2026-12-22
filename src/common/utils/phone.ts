@@ -1,4 +1,3 @@
-// accepts 01012345678 / 1012345678 / +201012345678 and returns +201012345678
 const EGYPT_PHONE_REGEX = /^(?:\+?20|0)?(1[0125]\d{8})$/;
 
 export const isEgyptPhone = (value: string): boolean => {

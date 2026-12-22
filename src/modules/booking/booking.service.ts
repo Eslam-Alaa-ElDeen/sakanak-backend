@@ -24,7 +24,6 @@ import notificationService from "../notification/notification.service.js";
 
 const MAX_PENDING_PER_STUDENT = 5;
 
-// the tabs of the UI are groups of real statuses
 const STATUS_GROUPS: Record<BookingFilterEnum, BookingStatusEnum[]> = {
     [BookingFilterEnum.pending]: [BookingStatusEnum.pending],
     [BookingFilterEnum.approved]: [BookingStatusEnum.approved, BookingStatusEnum.movedIn, BookingStatusEnum.movedOut],
@@ -35,7 +34,6 @@ const STATUS_GROUPS: Record<BookingFilterEnum, BookingStatusEnum[]> = {
 type UserDoc = HydratedDocument<Iuser>;
 type BookingDoc = HydratedDocument<Ibooking>;
 
-// a request in one of these statuses still counts (it holds a bed or may hold one)
 const LIVE_STATUSES = [BookingStatusEnum.pending, BookingStatusEnum.approved, BookingStatusEnum.movedIn];
 
 interface IPopulatedBooking {
@@ -105,15 +103,12 @@ class BookingService {
         }
     }
 
-    // gives back every bed that this booking holds (approve failed / approved booking cancelled)
     private async releaseBeds(bookingId: Types.ObjectId, from: BedStatusEnum) {
         await this.bedRepo.updateMany({
             filter: { bookingId, status: from },
             update: { status: BedStatusEnum.available, $unset: { tenantId: "", bookingId: "" } },
         });
     }
-
-    // ---------- student ----------
 
     async create(
         { bedId, moveInDate, durationMonths }: { bedId: string; moveInDate: Date; durationMonths: number },
@@ -179,8 +174,6 @@ class BookingService {
         return booking;
     }
 
-    // the student asks for the whole property: every bed in one request.
-    // Allowed only while none of its beds is held or occupied.
     async createWholeProperty(
         { propertyId, moveInDate, durationMonths }: { propertyId: string; moveInDate: Date; durationMonths: number },
         user: UserDoc
@@ -329,7 +322,6 @@ class BookingService {
             throw new NotFoundException("Booking not found or it cannot be cancelled");
         }
 
-        // an approved request was holding the bed(s), so we release it
         if (before.status === BookingStatusEnum.approved && before.isWholeProperty) {
             await this.releaseBeds(before._id, BedStatusEnum.pending);
             void aiSyncService.syncProperty(before.propertyId);
@@ -353,14 +345,11 @@ class BookingService {
         return { _id: before._id, status: BookingStatusEnum.cancelled };
     }
 
-    // ---------- owner ----------
-
     async listRequests(
         { status, page, limit }: { status?: BookingFilterEnum; page?: number; limit?: number },
         user: UserDoc
     ) {
         const filter: QueryFilter<Ibooking> = { ownerId: user._id };
-        // cancelled requests are not interesting for the owner
         filter.status = status
             ? { $in: STATUS_GROUPS[status] }
             : { $ne: BookingStatusEnum.cancelled };
@@ -426,7 +415,6 @@ class BookingService {
             return await this.approveWholeProperty(booking);
         }
 
-        // 1) hold the bed. Only one request can win this atomic update
         const bed = await this.bedRepo.findOneAndUpdate(
             { _id: booking.bedId, status: BedStatusEnum.available },
             { status: BedStatusEnum.pending, tenantId: booking.studentId, bookingId: booking._id }
@@ -434,10 +422,8 @@ class BookingService {
         if (!bed) {
             throw new ConflictException("this bed is no longer available");
         }
-        // a held bed must not appear in the assistant results
         void aiSyncService.syncBed(bed._id);
 
-        // 2) approve the request, and give the bed back if somebody changed it in the meantime
         const approved = await this.bookingRepo.findOneAndUpdate(
             { _id: booking._id, status: BookingStatusEnum.pending },
             { status: BookingStatusEnum.approved, approvedAt: new Date() }
@@ -451,8 +437,6 @@ class BookingService {
             throw new ConflictException("the request was changed, try again");
         }
 
-        // 3) the other requests on the same bed can't be served anymore
-        //    (a whole-property request that includes this bed can't be served either)
         const others = await this.bookingRepo.find({
             $or: [{ bedId: booking.bedId }, { bedIds: booking.bedId }],
             status: BookingStatusEnum.pending,
@@ -493,7 +477,6 @@ class BookingService {
     private async approveWholeProperty(booking: BookingDoc) {
         const bedIds = booking.bedIds ?? [];
 
-        // the request covers the beds that existed when it was made, the property must still have exactly those
         const currentBeds = await this.bedRepo.find({ propertyId: booking.propertyId });
         const sameBeds =
             currentBeds.length === bedIds.length &&
@@ -504,7 +487,6 @@ class BookingService {
             );
         }
 
-        // 1) hold every bed at once. All or nothing: if one bed was taken, give back the ones we got
         const held = await this.bedRepo.updateMany({
             filter: { _id: { $in: bedIds }, propertyId: booking.propertyId, status: BedStatusEnum.available },
             update: { status: BedStatusEnum.pending, tenantId: booking.studentId, bookingId: booking._id },
@@ -514,7 +496,6 @@ class BookingService {
             throw new ConflictException("a bed in this property is no longer available");
         }
 
-        // 2) approve the request, and give the beds back if somebody changed it in the meantime
         const approved = await this.bookingRepo.findOneAndUpdate(
             { _id: booking._id, status: BookingStatusEnum.pending },
             { status: BookingStatusEnum.approved, approvedAt: new Date() }
@@ -523,10 +504,8 @@ class BookingService {
             await this.releaseBeds(booking._id, BedStatusEnum.pending);
             throw new ConflictException("the request was changed, try again");
         }
-        // held beds must not appear in the assistant results
         void aiSyncService.syncProperty(booking.propertyId);
 
-        // 3) every other pending request in this property can't be served anymore
         const others = await this.bookingRepo.find({
             propertyId: booking.propertyId,
             status: BookingStatusEnum.pending,
